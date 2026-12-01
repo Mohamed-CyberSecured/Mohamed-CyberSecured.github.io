@@ -524,6 +524,29 @@ Password: <span class="c"># try vendor defaults first</span></code></pre>
   <tr><td><code>-p</code></td><td>Ask for the password interactively (leave it out to try an empty one)</td></tr>
 </table>
 
+<p><b>Connecting with <code>--skip-ssl</code>.</b> Recent MySQL clients (8.0 and later) try to encrypt the connection with TLS by default. If the server's TLS setup is broken (a failed handshake or an unusable certificate), the client can stop with an SSL error. <code>--skip-ssl</code> turns TLS off for that one connection:</p>
+<pre><code>┌──(kali㉿kali)-[~]
+└─$ <span class="p">mysql -h 192.168.31.135 -u root -p --skip-ssl</span>
+Enter password:
+Welcome to the MySQL monitor.  Commands end with ; or \g.</code></pre>
+<table>
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td><code>-h 192.168.31.135</code></td><td>Target MySQL server</td></tr>
+  <tr><td><code>-u root</code></td><td>Username</td></tr>
+  <tr><td><code>-p</code></td><td>Ask for the password interactively</td></tr>
+  <tr><td><code>--skip-ssl</code></td><td>Do not use TLS for this connection. Same as <code>--ssl-mode=DISABLED</code></td></tr>
+</table>
+<p><b>Why and when to use it:</b></p>
+<ul>
+  <li><b>Broken TLS on the server.</b> The handshake fails, so the connection never opens, but you still need to log in to test the server. This is the most common reason.</li>
+  <li><b>Strict certificate checking.</b> With <code>--ssl-mode=VERIFY_CA</code> or <code>VERIFY_IDENTITY</code>, a self-signed certificate is rejected. The default mode does not check certificates, so this only shows up when someone set a stricter mode.</li>
+  <li><b>Old client or server.</b> Some old MySQL/MariaDB builds do not support the TLS settings the client asks for.</li>
+  <li><b>Checking the server's behaviour.</b> If login only works without TLS, the server accepts unencrypted logins. That is a finding to report.</li>
+  <li><b>Lab work.</b> When a lab VM has a broken TLS setup, <code>--skip-ssl</code> avoids the error so you can get to the enumeration steps.</li>
+</ul>
+<div class="warn"><span class="lbl">Never on real networks</span>With TLS off, the password and every query travel in plaintext. Anyone on the path can read them, the same risk as Telnet. Use it only against lab machines or servers you are authorized to test.</div>
+<div class="tip"><span class="lbl">Other modes</span><code>--ssl-mode=REQUIRED</code> forces TLS and fails if it is unavailable. <code>--ssl-mode=PREFERRED</code> is the default: it tries TLS and falls back to plaintext. <code>--skip-ssl</code> is the only setting that never uses TLS.</div>
+
 <p><b>Step 3: brute-force if needed.</b></p>
 <pre><code><span class="p">user@lab:~$</span> hydra -l root -P passwords.txt mysql://10.129.42.253 -t 4</code></pre>
 
@@ -647,6 +670,7 @@ SQL&gt; <span class="p">EXEC xp_cmdshell 'whoami';</span>        <span class="c"
   <tr><td><code>ssh-audit &lt;ip&gt;</code></td><td>Audit SSH algorithms and version</td></tr>
   <tr><td><code>chmod 600 key &amp;&amp; ssh -i key user@&lt;ip&gt;</code></td><td>Log in with a private key</td></tr>
   <tr><td><code>mysql -h &lt;ip&gt; -u root [-p]</code></td><td>Connect to MySQL (no -p = empty password)</td></tr>
+  <tr><td><code>mysql -h &lt;ip&gt; -u root -p --skip-ssl</code></td><td>Connect without TLS (broken or unwanted TLS; plaintext)</td></tr>
   <tr><td><code>impacket-mssqlclient user:pass@&lt;ip&gt;</code></td><td>Connect to MSSQL</td></tr>
   <tr><td><code>hydra -L users -P pass &lt;proto&gt;://&lt;ip&gt; -t 4</code></td><td>Brute-force a login (FTP, SSH, Telnet, MySQL, MSSQL)</td></tr>
 </table>
