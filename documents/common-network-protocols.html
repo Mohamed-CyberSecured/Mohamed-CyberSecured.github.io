@@ -357,6 +357,73 @@ smb: \bob\&gt; exit</code></pre>
 <p>The OID <code>1.3.6.1.2.1.25.4.2.1.2</code> is the list of running process names. <code>snmp-check</code> prints the same data in a readable report.</p>
 </section>
 
+<section class="point">
+<h3><span class="n">5</span>Reading a real snmpwalk dump (explained)</h3>
+<p>This is a real <code>snmpwalk</code> run against a lab machine. It looks scary because it is long, but it is just a list of questions and answers. Here is how to read it.</p>
+
+<h3>Every line has the same shape</h3>
+<pre><code>iso.3.6.1.2.1.1.5.0 = STRING: "NIX02"
+<span class="c">   ^ OID (the question)        ^ type   ^ value (the answer)</span></code></pre>
+<table>
+  <tr><th>Part</th><th>Example</th><th>Simple meaning</th></tr>
+  <tr><td><b>OID</b></td><td><code>iso.3.6.1.2.1.1.5.0</code></td><td>The "address" of one piece of data. <code>iso</code> means <code>1</code>, so it is the same as <code>1.3.6.1.2.1.1.5.0</code></td></tr>
+  <tr><td><b>Type</b></td><td><code>STRING</code>, <code>INTEGER</code>, <code>Timeticks</code>, <code>IpAddress</code>, <code>Hex-STRING</code></td><td>What kind of data it is (text, number, time, IP, raw bytes)</td></tr>
+  <tr><td><b>Value</b></td><td><code>"NIX02"</code></td><td>The actual data</td></tr>
+</table>
+<div class="tip"><span class="lbl">Simple rule</span>The OID is the question. The value is the answer. You can ask the device any question if you know the OID.</div>
+
+<h3>The important answers in the dump</h3>
+<table>
+  <tr><th>OID (question)</th><th>In plain English</th><th>What the dump says</th><th>Why an attacker cares</th></tr>
+  <tr><td><code>1.3.6.1.2.1.1.1.0</code></td><td>What OS and kernel?</td><td><code>Linux NIX02 5.4.0-90-generic ... Ubuntu</code></td><td>Exact version, so search for known bugs</td></tr>
+  <tr><td><code>1.3.6.1.2.1.1.5.0</code></td><td>What is the hostname?</td><td><code>"NIX02"</code></td><td>Naming helps map the network</td></tr>
+  <tr><td><code>1.3.6.1.2.1.1.4.0</code></td><td>Who is the contact?</td><td><code>devadmin &lt;devadmin@...&gt;</code></td><td>A real username to target in SSH, FTP or MySQL</td></tr>
+  <tr><td><code>1.3.6.1.2.1.1.3.0</code></td><td>How long has it been running?</td><td><code>(14675) 0:02:26.75</code></td><td>Uptime. The value is in hundredths of a second, so 14675 = 146.75 s</td></tr>
+  <tr><td><code>1.3.6.1.2.1.2.2.1.2</code></td><td>What are the network cards called?</td><td><code>lo</code>, <code>VMware VMXNET3 Ethernet Controller</code></td><td>Tells you it is a VMware virtual machine</td></tr>
+  <tr><td><code>1.3.6.1.2.1.2.2.1.6</code></td><td>What is the MAC address?</td><td><code>00 50 56 8A 4B B9</code></td><td>The <code>00:50:56</code> prefix is VMware</td></tr>
+  <tr><td><code>1.3.6.1.2.1.4.20</code></td><td>What IP addresses does it have?</td><td><code>10.129.42.195</code> with mask <code>255.255.0.0</code>, plus <code>127.0.0.1</code></td><td>The target IP and the size of its network</td></tr>
+  <tr><td><code>1.3.6.1.2.1.4.21</code></td><td>Where does its traffic go? (routing)</td><td>Default route <code>0.0.0.0</code> to gateway <code>10.129.0.1</code></td><td>Shows the gateway and other networks it can reach</td></tr>
+  <tr><td><code>1.3.6.1.2.1.6.13</code></td><td>Which TCP ports are listening?</td><td>State <code>2</code> (= LISTEN) on ports <code>22, 25, 110, 143, 993, 995, 3306, 33060</code></td><td>A free port list without scanning. See the next section</td></tr>
+  <tr><td><code>1.3.6.1.2.1.25.*</code></td><td>What programs and system info are on the host?</td><td>A program path (a script at <code>/usr/share/...</code>) and its output</td><td>Running scripts and their arguments often leak passwords or secrets</td></tr>
+</table>
+
+<h3>Example: reading the listening ports</h3>
+<pre><code>iso.3.6.1.2.1.6.13.1.1.<span class="h">0.0.0.0</span>.<span class="h">3306</span>.0.0.0.0.0 = INTEGER: <span class="h">2</span>
+iso.3.6.1.2.1.6.13.1.2.0.0.0.0.3306.0.0.0.0.0 = IpAddress: 0.0.0.0
+iso.3.6.1.2.1.6.13.1.3.0.0.0.0.3306.0.0.0.0.0 = INTEGER: 3306</code></pre>
+<ul>
+  <li><b>3306</b> is the port (MySQL).</li>
+  <li><b>2</b> means <b>LISTEN</b>: the service is waiting for connections.</li>
+  <li><b>0.0.0.0</b> means it listens on <b>all</b> network cards, so anyone on the network can reach it. This is the exact "bind-address" problem from the MySQL section.</li>
+</ul>
+
+<h3>Example: a simple attack plan from this one dump</h3>
+<ol>
+  <li><b>Read the OS</b> (<code>sysDescr</code>): Ubuntu, kernel 5.4.0. Look for known issues for that version.</li>
+  <li><b>Check the ports</b> (<code>tcpConnTable</code>): MySQL on <code>0.0.0.0:3306</code>. Go to the MySQL section and test the root login.</li>
+  <li><b>Use the contact name</b> (<code>sysContact</code>): <code>devadmin</code> is a likely username. Try it on SSH or FTP with the password list.</li>
+  <li><b>Check the program list</b>: look for scripts and any password in their arguments.</li>
+</ol>
+<p>This is the lesson of the whole handout: <b>one small leak (SNMP) + one open port (MySQL) + one guessable name (devadmin) = access.</b></p>
+
+<h3>Useful targeted commands</h3>
+<p>Do not dump everything every time. Ask one question at a time, and the output stays short:</p>
+<pre><code><span class="p">user@lab:~$</span> snmpwalk -v1 -c public 10.129.42.195 1.3.6.1.2.1.1          <span class="c"># system info only (OS, name, contact)</span>
+<span class="p">user@lab:~$</span> snmpwalk -v1 -c public 10.129.42.195 1.3.6.1.2.1.6.13       <span class="c"># listening TCP ports</span>
+<span class="p">user@lab:~$</span> snmpwalk -v1 -c public 10.129.42.195 1.3.6.1.2.1.4.20       <span class="c"># IP addresses</span>
+<span class="p">user@lab:~$</span> snmpwalk -v1 -c public 10.129.42.195 1.3.6.1.2.1.25.4.2.1.2  <span class="c"># running program names</span>
+<span class="p">user@lab:~$</span> snmpwalk -v1 -c public 10.129.42.195 | grep -i "pass"     <span class="c"># search the whole dump for password-like text</span></code></pre>
+<table>
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td><code>-v1</code></td><td>Use SNMP version 1. This lab answered on v1, so try v1 and v2c. Both send the community string in plaintext</td></tr>
+  <tr><td><code>-c public</code></td><td>The community string (the password)</td></tr>
+  <tr><td>Last OID (e.g. <code>1.3.6.1.2.1.6.13</code>)</td><td>Limit the output to one branch of the tree</td></tr>
+  <tr><td><code>| grep -i "pass"</code></td><td>Pipe the output into a filter: show only lines that contain "pass" (case-insensitive)</td></tr>
+</table>
+
+<div class="note"><span class="lbl">How to fix it (defender view)</span>Use SNMPv3 with authentication, change <code>public</code>/<code>private</code>, make it read-only, limit access to management IPs with ACLs and firewalls, and never put secrets in process arguments.</div>
+</section>
+
 <!-- ============================================================ -->
 <h2 id="telnet"><span class="num">04</span>Telnet <span class="badge">TCP 23</span></h2>
 
