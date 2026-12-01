@@ -631,6 +631,25 @@ mysql&gt; <span class="p">SELECT user, host FROM mysql.user;</span>  <span class
   <tr><td><code>SELECT * FROM t LIMIT 5;</code></td><td>Reads the first 5 rows of table <code>t</code></td></tr>
   <tr><td><code>SELECT user, host FROM mysql.user;</code></td><td>Lists database accounts and where they can log in from</td></tr>
 </table>
+
+<h3>MySQL command reference</h3>
+<p>Use these to log in and move around a database. Note: there must be <b>no space</b> between <code>-p</code> and the password.</p>
+<table>
+  <tr><th>Command</th><th>Description</th></tr>
+  <tr><td><code>mysql -u &lt;user&gt; -p&lt;password&gt; -h &lt;IP address&gt;</code></td><td>Connect to the MySQL server. There should not be a space between the <code>-p</code> flag and the password</td></tr>
+  <tr><td><code>show databases;</code></td><td>Show all databases</td></tr>
+  <tr><td><code>use &lt;database&gt;;</code></td><td>Select one of the existing databases</td></tr>
+  <tr><td><code>show tables;</code></td><td>Show all available tables in the selected database</td></tr>
+  <tr><td><code>show columns from &lt;table&gt;;</code></td><td>Show all columns in the selected table</td></tr>
+  <tr><td><code>select * from &lt;table&gt;;</code></td><td>Show everything in the desired table</td></tr>
+  <tr><td><code>select * from &lt;table&gt; where &lt;column&gt; = "&lt;string&gt;";</code></td><td>Search for the needed string in the desired table</td></tr>
+</table>
+<pre><code><span class="p">user@lab:~$</span> mysql -u root -pPassword123 -h 10.129.42.253    <span class="c"># no space after -p</span>
+mysql&gt; <span class="p">show databases;</span>
+mysql&gt; <span class="p">use webapp;</span>
+mysql&gt; <span class="p">show tables;</span>
+mysql&gt; <span class="p">show columns from users;</span>
+mysql&gt; <span class="p">select * from users where username = "bob";</span></code></pre>
 </section>
 
 <!-- ============================================================ -->
@@ -740,6 +759,18 @@ SQL&gt; <span class="p">EXEC xp_cmdshell 'whoami';</span>        <span class="c"
   <tr><td><code>mysql -h &lt;ip&gt; -u root -p --skip-ssl</code></td><td>Connect without TLS (broken or unwanted TLS; plaintext)</td></tr>
   <tr><td><code>impacket-mssqlclient user:pass@&lt;ip&gt;</code></td><td>Connect to MSSQL</td></tr>
   <tr><td><code>hydra -L users -P pass &lt;proto&gt;://&lt;ip&gt; -t 4</code></td><td>Brute-force a login (FTP, SSH, Telnet, MySQL, MSSQL)</td></tr>
+</table>
+
+<h3>MySQL commands (inside the client)</h3>
+<table>
+  <tr><th>Command</th><th>Description</th></tr>
+  <tr><td><code>mysql -u &lt;user&gt; -p&lt;password&gt; -h &lt;IP address&gt;</code></td><td>Connect to the MySQL server (no space after <code>-p</code>)</td></tr>
+  <tr><td><code>show databases;</code></td><td>Show all databases</td></tr>
+  <tr><td><code>use &lt;database&gt;;</code></td><td>Select one of the existing databases</td></tr>
+  <tr><td><code>show tables;</code></td><td>Show all tables in the selected database</td></tr>
+  <tr><td><code>show columns from &lt;table&gt;;</code></td><td>Show all columns in the selected table</td></tr>
+  <tr><td><code>select * from &lt;table&gt;;</code></td><td>Show everything in the table</td></tr>
+  <tr><td><code>select * from &lt;table&gt; where &lt;column&gt; = "&lt;string&gt;";</code></td><td>Search for a string in the table</td></tr>
 </table>
 
 <h3>Practice next</h3>
