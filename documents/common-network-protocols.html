@@ -242,6 +242,23 @@ ftp&gt; bye</code></pre>
 
 <p><b>Step 2: list shares with no password (null session).</b></p>
 <pre><code><span class="p">user@lab:~$</span> smbclient -N -L //10.129.42.253</code></pre>
+
+<p><b>Guest login with the interactive prompt.</b> If you leave out <code>-N</code>, <code>smbclient</code> asks for a password. For guest access, just press <span class="kbd">Enter</span> and leave it empty:</p>
+<pre><code><span class="p">user@lab:~$</span> smbclient -L //10.129.42.253
+Password for [WORKGROUP\user]:          <span class="c"># press Enter (empty password)</span>
+
+    Sharename       Type      Comment
+    ---------       ----      -------
+    <span class="h">users           Disk</span>                     <span class="c"># shares the guest can see</span>
+    IPC$            IPC       IPC Service</code></pre>
+<table>
+  <tr><th>Part</th><th>Meaning</th></tr>
+  <tr><td><code>smbclient</code></td><td>The SMB client tool</td></tr>
+  <tr><td><code>-L</code></td><td>List the shares on the server</td></tr>
+  <tr><td><code>//10.129.42.253</code></td><td>Target server (no share name, so it lists all of them)</td></tr>
+  <tr><td>Empty password (Enter)</td><td>Logs in as guest. Same result as <code>-N</code></td></tr>
+</table>
+<div class="note"><span class="lbl">If it fails</span>A reply of <code>NT_STATUS_ACCESS_DENIED</code> or <code>NT_STATUS_LOGON_FAILURE</code> means guest access is off. Then try the username <code>guest</code>, or move on to credentials you found elsewhere.</div>
 <p>Same check with <b>NetExec</b> (<code>nxc</code>, the successor of CrackMapExec), which also shows access rights:</p>
 <pre><code><span class="p">user@lab:~$</span> nxc smb 10.129.42.253 -u '' -p '' --shares</code></pre>
 
@@ -619,6 +636,7 @@ SQL&gt; <span class="p">EXEC xp_cmdshell 'whoami';</span>        <span class="c"
   <tr><td><code>nc -nv &lt;ip&gt; &lt;port&gt;</code></td><td>Grab a banner, talk to a port as text</td></tr>
   <tr><td><code>ftp &lt;ip&gt;</code></td><td>Interactive FTP session</td></tr>
   <tr><td><code>smbclient -N -L //&lt;ip&gt;</code></td><td>List SMB shares with no password</td></tr>
+  <tr><td><code>smbclient -L //&lt;ip&gt;</code></td><td>Same, but press Enter at the password prompt (guest login)</td></tr>
   <tr><td><code>smbclient -U user //&lt;ip&gt;/share</code></td><td>Open an SMB share with credentials</td></tr>
   <tr><td><code>nxc smb &lt;ip&gt; -u user -p pass --shares</code></td><td>Check SMB access and shares (NetExec)</td></tr>
   <tr><td><code>enum4linux-ng -A &lt;ip&gt;</code></td><td>Enumerate SMB users, shares and policies</td></tr>
