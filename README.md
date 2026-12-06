@@ -6,3 +6,4 @@ Cybersecurity session handouts, published with GitHub Pages at **https://mohamed
 |---|---|---|
 | Session 01 · Introduction Session | [online](https://mohamed-cybersecured.github.io/documents/introduction-session.html) | [download](documents/introduction-session.pdf) |
 | Common network protocols (FTP, SMB, SNMP, Telnet, SSH, MySQL, MSSQL) | [online](https://mohamed-cybersecured.github.io/documents/common-network-protocols.html) | — |
+| SQL Injection Fundamentals | [online](https://mohamed-cybersecured.github.io/documents/sql-injection.html) | [download](documents/sql-injection.pdf) |

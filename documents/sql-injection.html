@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Injection Fundamentals · Cybersecurity Fundamentals</title>
+<meta name="description" content="SQLi concepts, the five injection classes, the logic behind auth-bypass and UNION enumeration, manual vs. sqlmap, mitigations, and a cheat sheet.">
+<meta property="og:title" content="SQL Injection Fundamentals · Cybersecurity Fundamentals">
+<meta property="og:description" content="What SQLi is, the five injection classes, auth-bypass and UNION logic, manual vs. sqlmap, mitigations and a cheat sheet.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d9488'/><path d='M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18z' fill='none' stroke='white' stroke-width='4'/></svg>">
+<style>
+  :root{
+    --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --bg:#ffffff; --soft:#f8fafc;
+    --accent:#0d9488; --accent-soft:#ccfbf1; --red:#dc2626; --red-soft:#fee2e2;
+    --blue:#2563eb; --blue-soft:#dbeafe; --amber:#d97706; --amber-soft:#fef3c7;
+    --code-bg:#0b1220; --code-ink:#e2e8f0; --prompt:#5eead4;
+  }
+  *{box-sizing:border-box}
+  html{font-size:15px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.6}
+  main{max-width:860px;margin:0 auto;padding:40px 28px 80px}
+  header.cover{border-bottom:3px solid var(--accent);padding-bottom:22px;margin-bottom:10px}
+  header.cover .tag{display:inline-block;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  header.cover h1{font-size:2.4rem;margin:.2em 0 .1em;line-height:1.15}
+  header.cover p{color:var(--muted);margin:.2em 0 0}
+  nav.toc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 20px;margin:22px 0 10px}
+  nav.toc b{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  nav.toc ol{columns:2;margin:.5em 0 0;padding-left:1.3em}
+  nav.toc a{color:var(--ink);text-decoration:none}
+  nav.toc a:hover{color:var(--accent)}
+  h2{font-size:1.6rem;margin:2.2em 0 .4em;padding-top:.3em;border-top:1px solid var(--line)}
+  h2 .num{color:var(--accent);margin-right:.35em}
+  h2 .badge{font-family:"JetBrains Mono",Consolas,monospace;font-size:.72rem;font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;margin-left:10px;vertical-align:middle}
+  h3{font-size:1.15rem;margin:1.6em 0 .3em}
+  h4{font-size:1rem;margin:1.4em 0 .2em;font-family:"JetBrains Mono",Consolas,monospace;color:var(--accent-dark,#0f766e)}
+  .muted{color:var(--muted);font-size:.92rem}
+  p{margin:.55em 0}
+  ul,ol{margin:.4em 0 .6em;padding-left:1.4em}
+  li{margin:.15em 0}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,monospace;font-size:.88em;background:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:.8em 0;white-space:pre}
+  pre code{background:none;border:0;padding:0;color:inherit;font-size:1em}
+  pre .p{color:var(--prompt);font-weight:600}
+  pre .c{color:#94a3b8}
+  table{width:100%;border-collapse:collapse;margin:.8em 0;font-size:.92rem}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-weight:600}
+  td code{white-space:nowrap}
+  .note,.tip,.warn{border-left:4px solid;border-radius:6px;padding:10px 14px;margin:1em 0;font-size:.95rem}
+  .note{border-color:var(--blue);background:var(--blue-soft)}
+  .tip{border-color:var(--accent);background:var(--accent-soft)}
+  .warn{border-color:var(--red);background:var(--red-soft)}
+  .lbl{display:block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+  .point{border:1px solid var(--line);border-radius:10px;padding:4px 18px 10px;margin:1.1em 0}
+  .point h3{margin-top:.6em;color:var(--ink)}
+  .point h3 .n{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;font-size:.8rem;padding:1px 8px;margin-right:8px;vertical-align:middle}
+  .chip{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .chip.in{color:#0f766e;border-color:#0f766e}
+  .chip.blind{color:#b45309;border-color:#b45309}
+  .chip.oob{color:#b91c1c;border-color:#b91c1c}
+  .kbd{font-family:"JetBrains Mono",Consolas,monospace;font-size:.85em;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:4px;padding:0 .35em;background:#fff;white-space:nowrap}
+  .topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .topbar .in{max-width:860px;margin:0 auto;padding:10px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .topbar a{color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
+  .topbar a.back:hover{color:var(--accent)}
+  .btn{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff!important;border-radius:8px;padding:7px 14px;font-size:.88rem}
+  .btn:hover{background:#0f766e}
+  footer{margin-top:3em;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:.85rem}
+  @media (max-width:640px){nav.toc ol{columns:1}header.cover h1{font-size:1.9rem}}
+  @page{size:A4;margin:16mm 14mm 16mm}
+  @media print{
+    .topbar{display:none}
+    html{font-size:12.2px}
+    main{max-width:none;padding:0}
+    h2{margin-top:1.4em}
+    h2.pb{break-before:page}
+    h2,h3,h4{break-after:avoid}
+    table,pre,.note,.tip,.warn,.point{break-inside:avoid}
+    pre{white-space:pre-wrap;word-break:break-word}
+    a{color:inherit;text-decoration:none}
+    nav.toc{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="back" href="../">← Documents</a>
+  <a class="btn" href="#cheat">Jump to cheat sheet</a>
+</div></div>
+<main>
+
+<header class="cover">
+  <span class="tag">Web security · Databases · SQLi</span>
+  <h1>SQL Injection Fundamentals</h1>
+  <p>What SQL injection is, how databases/MySQL work, the five injection classes, the logic behind
+  auth-bypass and UNION enumeration, manual testing vs. sqlmap, and mitigations.</p>
+</header>
+
+<nav class="toc">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#what">What it is, why, impact</a></li>
+    <li><a href="#fundamentals">DB &amp; MySQL fundamentals</a></li>
+    <li><a href="#classes">The five injection classes</a></li>
+    <li><a href="#auth">Auth-bypass logic</a></li>
+    <li><a href="#union">UNION enumeration logic</a></li>
+    <li><a href="#sqlmap">Manual vs. sqlmap</a></li>
+    <li><a href="#mitig">Mitigations</a></li>
+    <li><a href="#session">1-hour session outline</a></li>
+    <li><a href="#cheat">Cheat Sheet</a></li>
+  </ol>
+</nav>
+
+<div class="warn"><span class="lbl">Lab use only</span>Only test for and exploit SQL injection on systems you own or are explicitly authorized to test (Hack The Box, PortSwigger Web Security Academy, TryHackMe, your own labs). This handout explains concepts and logic; it intentionally leaves out ready-to-paste exploitation payloads and shell code — practice those in the referenced interactive labs.</div>
+
+<!-- ============================================================ -->
+<h2 id="what"><span class="num">01</span>What it is, why it happens, impact</h2>
+
+<section class="point">
+<h3><span class="n">1</span>What is SQL injection?</h3>
+<p>Most dynamic web apps keep real data in a relational database and build a SQL query at request time
+using information from the incoming request (a search box, a login form, a URL parameter). <b>SQL
+injection happens when attacker-controlled input is placed into that query as if it were trusted code</b>,
+instead of being treated strictly as inert data — the input breaks out of its expected boundary and
+changes what the query does.</p>
+</section>
+
+<section class="point">
+<h3><span class="n">2</span>Why it happens</h3>
+<ul>
+  <li>The query is built by string concatenation rather than keeping code and data separate.</li>
+  <li>No input validation/sanitization — structural characters (quotes, comment markers, operators) get
+  interpreted by the database instead of treated as plain text.</li>
+  <li>The database account the app authenticates as has far more privilege than it needs.</li>
+</ul>
+</section>
+
+<section class="point">
+<h3><span class="n">3</span>Impact, quiet → severe</h3>
+<ul>
+  <li><b>Logic subversion</b> — e.g. logging in without a valid password.</li>
+  <li><b>Confidentiality breach</b> — reading data the requester shouldn't see: credentials, personal data,
+  payment data, internal config.</li>
+  <li><b>Integrity breach</b> — modifying or deleting data through the same channel.</li>
+  <li><b>Host compromise</b> — in permissive configurations, reading/writing server files can escalate to
+  full control of the database server.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<h2 id="fundamentals"><span class="num">02</span>DB &amp; MySQL fundamentals</h2>
+
+<section class="point">
+<h3><span class="n">1</span>Databases, in one paragraph</h3>
+<p>A <b>DBMS</b> creates, stores and manages data, and provides concurrency, consistency, access control,
+reliability and a query language. <b>Relational</b> databases (MySQL/MariaDB, PostgreSQL, MSSQL, Oracle)
+store data in linked tables with a fixed schema; <b>non-relational / NoSQL</b> databases (MongoDB, etc.)
+don't use tables or schemas and have their own, different injection class (NoSQL injection — not covered
+here).</p>
+</section>
+
+<section class="point">
+<h3><span class="n">2</span>Core statements</h3>
+<table>
+  <tr><th>Statement</th><th>Purpose</th></tr>
+  <tr><td><code>SELECT</code></td><td>Retrieve rows — the statement an injection most often rides on</td></tr>
+  <tr><td><code>INSERT</code></td><td>Add new rows</td></tr>
+  <tr><td><code>UPDATE</code></td><td>Modify existing rows matching a condition</td></tr>
+  <tr><td><code>DELETE</code> / <code>DROP</code></td><td>Remove rows, or a whole table/database</td></tr>
+  <tr><td><code>ALTER</code></td><td>Change a table's structure</td></tr>
+</table>
+<p><b>Clauses &amp; operators that matter for SQLi:</b></p>
+<ul>
+  <li><b>WHERE</b> — filters rows by a condition; usually the clause injection targets.</li>
+  <li><b>ORDER BY</b> — sorts by column position or name; useful as a column-counting probe (§5).</li>
+  <li><b>LIKE</b> with wildcards (<code>%</code>, <code>_</code>) — pattern matching, often behind search boxes.</li>
+  <li><b>UNION</b> — combines rows of two <code>SELECT</code> statements into one result; the backbone of UNION-based SQLi.</li>
+  <li><b>AND / OR / NOT</b> — precedence: comparisons → NOT → AND → OR. Because AND binds tighter than OR,
+  one true OR-condition can make an entire WHERE clause true regardless of the rest — the mechanism behind
+  logic-based auth bypass.</li>
+</ul>
+<pre><code><span class="p">mysql&gt;</span> show databases;
+<span class="p">mysql&gt;</span> use &lt;database&gt;;
+<span class="p">mysql&gt;</span> show tables;
+<span class="p">mysql&gt;</span> show columns from &lt;table&gt;;
+<span class="p">mysql&gt;</span> select * from &lt;table&gt; where &lt;column&gt; = "&lt;value&gt;";</code></pre>
+</section>
+
+<section class="point">
+<h3><span class="n">3</span>Metadata: <code>information_schema</code></h3>
+<p>Every MySQL/MariaDB server exposes a special database, <code>information_schema</code>, describing the
+server itself — what databases, tables and columns exist. This is what makes systematic enumeration
+possible: no prior schema knowledge is needed; the database can be asked to describe itself.</p>
+</section>
+
+<!-- ============================================================ -->
+<h2 id="classes"><span class="num">03</span>The five injection classes</h2>
+<p>Classes differ in <b>how you get the result out</b>, not in how input is injected.</p>
+<table>
+  <tr><th>Class</th><th>Relies on</th><th>When it applies</th></tr>
+  <tr><td><span class="chip in">In-band</span>UNION-based</td>
+    <td>Page prints query output directly; a second <code>SELECT</code> lands in that visible output.</td>
+    <td>App shows DB content in the response and column count/type can be matched.</td></tr>
+  <tr><td><span class="chip in">In-band</span>Error-based</td>
+    <td>App leaks DB error messages; some errors can be made to carry query output.</td>
+    <td>Errors shown (debug mode), but normal results aren't displayed anywhere.</td></tr>
+  <tr><td><span class="chip blind">Blind</span>Boolean-based</td>
+    <td>Page content/behaviour differs depending on whether a condition is true or false.</td>
+    <td>No output/errors shown, but a visible true/false signal exists; extract data bit by bit.</td></tr>
+  <tr><td><span class="chip blind">Blind</span>Time-based</td>
+    <td>A conditional delay is the signal instead of any visible difference.</td>
+    <td>No output, no errors, pages look identical — but response time is measurable.</td></tr>
+  <tr><td><span class="chip oob">Out-of-band</span></td>
+    <td>DB is made to initiate its own outbound connection (DNS/HTTP) to attacker infrastructure.</td>
+    <td>None of the above channels exist, but the DB server can reach the internet.</td></tr>
+</table>
+<div class="tip"><span class="lbl">Teaching order</span>Start with UNION-based (visible, satisfying, builds
+the mental model), then contrast with blind boolean/time-based on an equivalent parameter so students see
+the underlying flaw is identical — only the exfiltration channel differs. Mention out-of-band as the
+"when nothing else works" edge case.</div>
+
+<!-- ============================================================ -->
+<h2 id="auth"><span class="num">04</span>The logic of authentication-bypass injection</h2>
+<p>The simplest demonstration of <i>subverting query logic</i> rather than extracting data. A login check
+is a WHERE clause joining a username condition and a password condition with AND: the row is only
+returned if both match.</p>
+<pre><code><span class="c">Normal case:</span>
+   WHERE username = &lt;input&gt;  AND  password = &lt;input&gt;
+   → row returned only if BOTH conditions are true
+
+<span class="c">Subverted case (idea, not literal syntax):</span>
+   WHERE username = &lt;input&gt;  OR  &lt;always-true condition&gt;  AND  password = &lt;input&gt;
+                              ^
+                 attacker-supplied condition guaranteed to evaluate TRUE
+
+   Because AND binds tighter than OR, logically:
+   ( username = &lt;input&gt; )  OR  ( &lt;always-true&gt; AND password = &lt;input&gt; )
+   → the OR branch on the left makes the whole clause TRUE regardless of the password</code></pre>
+<ul>
+  <li>The attacker doesn't need a real username/password — only a syntactically valid condition that is
+  guaranteed true.</li>
+  <li>A second, independent technique: <b>truncate the rest of the query</b> with a comment marker so
+  whatever follows (e.g. the password check) is never evaluated.</li>
+  <li>Both require the resulting query to stay syntactically valid — an unbalanced quote just produces a
+  SQL error, itself a useful detection signal.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="union"><span class="num">05</span>The logic of UNION-based enumeration</h2>
+<p>A fixed, repeatable sequence — each step answers one question before the next, because UNION requires
+the injected <code>SELECT</code> to match the original query's shape exactly.</p>
+<pre><code><span class="c">Step 1 — COLUMN COUNT</span>
+  Find how many columns the original SELECT returns.
+  Two equivalent probing strategies:
+    (a) sort by column position, increasing by one, until a position
+        that doesn't exist fails
+    (b) union with an increasing number of placeholder columns until
+        the "column count mismatch" error disappears
+
+<span class="c">Step 2 — PRINTED POSITION</span>
+  Not every returned column is displayed. Replace each placeholder,
+  one at a time, with a recognizable marker and see which position(s)
+  actually appear in the response — those are usable "slots".
+
+<span class="c">Step 3 — SCHEMA DISCOVERY  (via information_schema)</span>
+  Using a confirmed slot, ask the database to describe itself:
+    which databases exist → which tables exist in the database of
+    interest → which columns exist in the table of interest
+
+<span class="c">Step 4 — DATA EXTRACTION</span>
+  With real table/column names known, place those names (instead of
+  placeholders) into the confirmed printed slot(s) so values return
+  in the normal page output.</code></pre>
+<ul>
+  <li>This is exactly the sequence <code>sqlmap</code> automates — understanding it manually is what lets
+  you keep testing when filters or a WAF break its default assumptions.</li>
+  <li>Data types must line up position-by-position, which is why placeholders (not real target data) are
+  used during steps 1–3.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="sqlmap"><span class="num">06</span>Manual testing vs. sqlmap</h2>
+<table>
+  <tr><th></th><th>Manual</th><th>sqlmap</th></tr>
+  <tr><td><b>Good for</b></td>
+    <td>Understanding <i>why</i> something works; adapting when filtering or a WAF breaks default
+    assumptions.</td>
+    <td>Speed once the vulnerable parameter is known; broad coverage of techniques (boolean, time, UNION,
+    error-based, stacked) without hand-crafting each one.</td></tr>
+  <tr><td><b>Teaching value</b></td>
+    <td>Builds the mental model — students see why each step is needed.</td>
+    <td>Shows the tool automating the exact logic just taught, not something magical.</td></tr>
+</table>
+<p><b>Good classroom sequence:</b> run the manual steps once on a lab, live — then run sqlmap against the
+same lab and map its console output back to the manual steps (column count, DB listing, table listing, dump).</p>
+<table>
+  <tr><th>Flag</th><th>Purpose</th></tr>
+  <tr><td><code>-u "URL"</code></td><td>Target URL containing the parameter to test</td></tr>
+  <tr><td><code>--data="..."</code></td><td>Test a POST body instead of the URL query string</td></tr>
+  <tr><td><code>-p PARAM</code></td><td>Restrict testing to a specific parameter</td></tr>
+  <tr><td><code>--dbs</code></td><td>List databases once injection is confirmed</td></tr>
+  <tr><td><code>-D name --tables</code></td><td>List tables in a chosen database</td></tr>
+  <tr><td><code>-T name --columns</code></td><td>List columns in a chosen table</td></tr>
+  <tr><td><code>-C col1,col2 --dump</code></td><td>Dump selected columns</td></tr>
+  <tr><td><code>--technique=BEUST</code></td><td>Restrict which classes to try (Boolean/Error/Union/Stacked/Time)</td></tr>
+  <tr><td><code>--risk</code> / <code>--level</code></td><td>Control test aggressiveness and depth</td></tr>
+  <tr><td><code>--batch</code></td><td>Accept default answers non-interactively (good for live demos)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="mitig"><span class="num">07</span>Mitigations</h2>
+<ul>
+  <li><b>Parameterized queries / prepared statements</b> — the fix that matters most: query structure is
+  sent separately from data values, so input can never be interpreted as SQL syntax.</li>
+  <li><b>Input validation</b> — constrain input to the expected shape, as defense in depth, not a
+  replacement for parameterization.</li>
+  <li><b>Escaping functions</b> — escape quotes before they reach string-built queries; weaker than
+  parameterization but better than nothing on legacy code.</li>
+  <li><b>Least privilege</b> — the app's DB account should only touch what it needs, never have
+  file-read/write or admin privileges.</li>
+  <li><b>WAF</b> — catches common patterns at the edge; a safety net, not a substitute for fixing the code.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="session"><span class="num">08</span>One-hour session outline</h2>
+<table>
+  <tr><th>Time</th><th>Segment</th><th>Labs (2 per class)</th></tr>
+  <tr><td>0–10 min</td><td>What SQLi is, why, impact</td><td>—</td></tr>
+  <tr><td>10–20 min</td><td>DB/MySQL refresher</td><td>—</td></tr>
+  <tr><td>20–30 min</td><td>Auth-bypass logic, live</td><td>HTB Academy mod. 33: "Subverting Query Logic" + "Using Comments"</td></tr>
+  <tr><td>30–45 min</td><td>UNION enumeration walk-through, live</td><td>HTB Academy mod. 33: "Union Clause" + "Union Injection"</td></tr>
+  <tr><td>45–55 min</td><td>Blind (boolean + time) vs. in-band contrast</td><td>PortSwigger Academy: "Blind SQLi — conditional responses" + "Blind SQLi — time delays"</td></tr>
+  <tr><td>55–60 min</td><td>sqlmap on the same target; mitigations recap</td><td>Re-run sqlmap against the lab solved manually</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="cheat" class="pb"><span class="num">09</span>Cheat Sheet</h2>
+
+<h3>SQL syntax, at a glance</h3>
+<table>
+  <tr><th>Need</th><th>Keyword</th><th>Note</th></tr>
+  <tr><td>Filter rows</td><td><code>WHERE</code></td><td>Most common injection target</td></tr>
+  <tr><td>Sort rows</td><td><code>ORDER BY n</code></td><td>Probe for column count by incrementing <code>n</code></td></tr>
+  <tr><td>Pattern match</td><td><code>LIKE</code> (<code>%</code>, <code>_</code>)</td><td><code>%</code> = 0+ chars, <code>_</code> = exactly 1</td></tr>
+  <tr><td>Combine SELECTs</td><td><code>UNION [ALL]</code></td><td>Requires equal column count &amp; compatible types</td></tr>
+  <tr><td>Boolean logic</td><td><code>AND</code> / <code>OR</code> / <code>NOT</code></td><td>Precedence: comparisons → NOT → AND → OR</td></tr>
+  <tr><td>Comment rest of line</td><td><code>-- </code> (space after) or <code>#</code></td><td>Drops the remainder of the original query</td></tr>
+  <tr><td>DB version</td><td><code>@@version</code></td><td>Fingerprinting / confirming output lands correctly</td></tr>
+  <tr><td>Current DB</td><td><code>database()</code></td><td>Confirms which schema the app is querying</td></tr>
+  <tr><td>Current user</td><td><code>user()</code> / <code>current_user()</code></td><td>Used before checking privileges</td></tr>
+  <tr><td>Schema metadata</td><td><code>information_schema.SCHEMATA / TABLES / COLUMNS</code></td><td>Databases → tables → columns, in that order</td></tr>
+</table>
+
+<h3>Injection class picker</h3>
+<table>
+  <tr><th>Observation in the response</th><th>Likely class</th></tr>
+  <tr><td>DB rows appear directly in the page</td><td><span class="chip in">In-band</span> UNION-based</td></tr>
+  <tr><td>SQL/DB error text appears in the page</td><td><span class="chip in">In-band</span> Error-based</td></tr>
+  <tr><td>No output, but page content changes true vs. false</td><td><span class="chip blind">Blind</span> Boolean-based</td></tr>
+  <tr><td>No output, no visible difference, but response delays</td><td><span class="chip blind">Blind</span> Time-based</td></tr>
+  <tr><td>None of the above, but server can reach the internet</td><td><span class="chip oob">Out-of-band</span></td></tr>
+</table>
+
+<h3>Discovery checklist</h3>
+<ul>
+  <li>Identify parameters that influence a query: search boxes, filters, sort options, login fields, IDs in the URL.</li>
+  <li>Test with common structural characters one at a time — single quote, double quote, parenthesis,
+  semicolon, hash — and watch for an error, a blank page, or a behaviour change vs. normal input.</li>
+  <li>Fingerprint the DBMS: a full-output test (e.g. <code>@@version</code>), a numeric-only test (e.g. a
+  pure-math function), and a delay test (e.g. a sleep-style function) each confirm MySQL/MariaDB in a
+  different output scenario.</li>
+  <li>Classify using the picker table above once you know what the response actually shows you.</li>
+</ul>
+
+<h3>UNION workflow (ordered)</h3>
+<ol>
+  <li><b>Column count</b> — increment <code>ORDER BY</code> position, or increment placeholder columns in a
+  <code>UNION SELECT</code>, until it breaks / stops erroring.</li>
+  <li><b>Printed position</b> — swap each placeholder for a distinct marker; note which position(s) render.</li>
+  <li><b>Schema discovery</b> — query <code>information_schema.SCHEMATA</code>, then <code>TABLES</code>
+  (filtered by schema), then <code>COLUMNS</code> (filtered by table).</li>
+  <li><b>Data extraction</b> — replace placeholders with the real column names, in the confirmed printed slot(s).</li>
+</ol>
+
+<h3>Mitigation checklist</h3>
+<ul>
+  <li>☐ All queries use parameterized/prepared statements (no string-built SQL with user input)</li>
+  <li>☐ App's DB account has least privilege — no superuser, no unneeded FILE/admin grants</li>
+  <li>☐ Input validated against an expected shape, as defense in depth</li>
+  <li>☐ Verbose DB errors are not shown to end users</li>
+  <li>☐ A WAF is in place as an additional layer, not the only control</li>
+</ul>
+
+<h3>Practice next</h3>
+<ul>
+  <li>Hack The Box Academy: <i>SQL Injection Fundamentals</i> module (auth bypass, UNION, enumeration, file read/write, mitigations)</li>
+  <li>PortSwigger Web Security Academy: UNION attacks, blind boolean, blind time-based, and out-of-band labs</li>
+  <li>Practice the manual workflow first, then re-run sqlmap on the same lab and compare</li>
+</ul>
+
+<footer>SQL Injection Fundamentals · Lab material. Only test for SQL injection on systems you own or are explicitly authorized to test.</footer>
+</main>
+</body>
+</html>
