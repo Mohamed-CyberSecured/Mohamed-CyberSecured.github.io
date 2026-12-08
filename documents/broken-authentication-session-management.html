@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broken Authentication &amp; Session Management · Web Security</title>
+<meta name="description" content="Beginner web security session: authentication vs. authorization, cookie-based and token-based sessions, and Broken Authentication (username enumeration, brute force, logic flaws, cookie manipulation) with prevention tips.">
+<meta property="og:title" content="Broken Authentication &amp; Session Management · Web Security">
+<meta property="og:description" content="How logins and sessions work, how they break, and how to protect them.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d9488'/><path d='M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18z' fill='none' stroke='white' stroke-width='4'/></svg>">
+<style>
+  :root{
+    --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --bg:#ffffff; --soft:#f8fafc;
+    --accent:#0d9488; --accent-soft:#ccfbf1; --red:#dc2626; --red-soft:#fee2e2;
+    --blue:#2563eb; --blue-soft:#dbeafe; --amber:#d97706; --amber-soft:#fef3c7;
+    --code-bg:#0b1220; --code-ink:#e2e8f0; --prompt:#5eead4;
+  }
+  *{box-sizing:border-box}
+  html{font-size:15px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.6}
+  main{max-width:860px;margin:0 auto;padding:40px 28px 80px}
+  header.cover{border-bottom:3px solid var(--accent);padding-bottom:22px;margin-bottom:10px}
+  header.cover .tag{display:inline-block;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  header.cover h1{font-size:2.4rem;margin:.2em 0 .1em;line-height:1.15}
+  header.cover p{color:var(--muted);margin:.2em 0 0}
+  nav.toc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 20px;margin:22px 0 10px}
+  nav.toc b{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  nav.toc ol{columns:2;margin:.5em 0 0;padding-left:1.3em}
+  nav.toc a{color:var(--ink);text-decoration:none}
+  nav.toc a:hover{color:var(--accent)}
+  h2{font-size:1.6rem;margin:2.2em 0 .4em;padding-top:.3em;border-top:1px solid var(--line)}
+  h2 .num{color:var(--accent);margin-right:.35em}
+  h2 .badge{font-family:"JetBrains Mono",Consolas,monospace;font-size:.72rem;font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 10px;margin-left:10px;vertical-align:middle}
+  h3{font-size:1.15rem;margin:1.6em 0 .3em}
+  h4{font-size:1rem;margin:1.4em 0 .2em;font-family:"JetBrains Mono",Consolas,monospace;color:var(--accent-dark)}
+  .muted{color:var(--muted);font-size:.92rem}
+  p{margin:.55em 0}
+  ul,ol{margin:.4em 0 .6em;padding-left:1.4em}
+  li{margin:.15em 0}
+  code{font-family:"JetBrains Mono","Fira Code",Consolas,monospace;font-size:.88em;background:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:.82rem;line-height:1.5;margin:.8em 0}
+  pre code{background:none;border:0;padding:0;color:inherit;font-size:1em}
+  pre .p{color:var(--prompt);font-weight:600}
+  pre .c{color:#94a3b8}
+  pre .h{color:#fde68a}
+  table{width:100%;border-collapse:collapse;margin:.8em 0;font-size:.92rem}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-weight:600}
+  td code{white-space:nowrap}
+  .note,.tip,.warn{border-left:4px solid;border-radius:6px;padding:10px 14px;margin:1em 0;font-size:.95rem}
+  .note{border-color:var(--blue);background:var(--blue-soft)}
+  .tip{border-color:var(--accent);background:var(--accent-soft)}
+  .warn{border-color:var(--red);background:var(--red-soft)}
+  .lbl{display:block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+  .point{border:1px solid var(--line);border-radius:10px;padding:4px 18px 10px;margin:1.1em 0}
+  .point h3{margin-top:.6em;color:var(--ink)}
+  .point h3 .n{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;font-size:.8rem;padding:1px 8px;margin-right:8px;vertical-align:middle}
+  .point.attack h3 .n{background:var(--red)}
+  .point.attack{border-color:#fecaca}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .kbd{font-family:"JetBrains Mono",Consolas,monospace;font-size:.85em;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:4px;padding:0 .35em;background:#fff;white-space:nowrap}
+  .topbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .topbar .in{max-width:860px;margin:0 auto;padding:10px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .topbar a{color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
+  .topbar a.back:hover{color:var(--accent)}
+  .btn{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff!important;border-radius:8px;padding:7px 14px;font-size:.88rem}
+  .btn:hover{background:#0f766e}
+  footer{margin-top:3em;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:.85rem}
+  @media (max-width:640px){nav.toc ol{columns:1}.two{grid-template-columns:1fr}header.cover h1{font-size:1.9rem}}
+  @page{size:A4;margin:16mm 14mm 16mm}
+  @media print{
+    .topbar{display:none}
+    html{font-size:12.2px}
+    main{max-width:none;padding:0}
+    h2{margin-top:1.4em}
+    h2.pb{break-before:page}
+    h2,h3,h4{break-after:avoid}
+    table,pre,.note,.tip,.warn,.point{break-inside:avoid}
+    pre{white-space:pre-wrap;word-break:break-word}
+    a{color:inherit;text-decoration:none}
+    nav.toc{break-inside:avoid}
+  }
+
+  details{border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:.8em 0;background:var(--soft)}
+  summary{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="back" href="../">← Documents</a>
+  <a class="btn" href="broken-authentication-session-management.pdf" download>Download PDF</a>
+</div></div>
+<main>
+
+<header class="cover">
+  <span class="tag">Web security · Authentication · Sessions</span>
+  <h1>Broken Authentication &amp; Session Management</h1>
+  <p>Beginner session · about 45–60 minutes. How logins and sessions work, how they break, and how to protect them. Based on the TryHackMe room <i>Broken Authentication</i>.</p>
+</header>
+
+<nav class="toc">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#objectives">Learning objectives</a></li>
+    <li><a href="#authn">What is authentication?</a></li>
+    <li><a href="#sessions">Sessions and HTTP</a></li>
+    <li><a href="#cookies">Cookie-based sessions</a></li>
+    <li><a href="#tokens">Token-based sessions</a></li>
+    <li><a href="#compare">Cookie vs. token</a></li>
+    <li><a href="#broken">What is Broken Authentication?</a></li>
+    <li><a href="#types">Common types</a></li>
+    <li><a href="#values">Cookie value types</a></li>
+    <li><a href="#summary">Quick comparison</a></li>
+    <li><a href="#burp">What to look for</a></li>
+    <li><a href="#scenario">Mini scenario</a></li>
+    <li><a href="#quiz">Quiz</a></li>
+    <li><a href="#takeaways">Final takeaways</a></li>
+  </ol>
+</nav>
+
+<div class="warn"><span class="lbl">Lab safety</span>Only test systems you own or have explicit permission to assess. Use the TryHackMe room's lab environment for practice.</div>
+
+<!-- ============================================================ -->
+<h2 id="objectives"><span class="num">01</span>Learning objectives</h2>
+<p>By the end of this session you should be able to:</p>
+<ul>
+  <li>Explain what authentication means, and how it differs from authorization.</li>
+  <li>Explain how HTTP sessions work, with cookies or with tokens.</li>
+  <li>Understand what Broken Authentication is and recognize common weaknesses.</li>
+  <li>Explain Username Enumeration and Brute Force at a high level.</li>
+  <li>Understand how logic flaws and insecure cookies can affect authentication.</li>
+  <li>Know what to inspect in an application's login traffic.</li>
+  <li>Mention basic ways to protect a web application.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="authn"><span class="num">02</span>What is authentication?</h2>
+<p><b>Authentication</b> is the process of verifying who a user is. When you log in to a website you usually enter a username or email and a password, and the site checks whether they match an account.</p>
+
+<h3>Authentication vs. authorization</h3>
+<table>
+  <tr><th>Term</th><th>Question</th><th>Example</th></tr>
+  <tr><td>Authentication</td><td>Who are you?</td><td>Logging in to your account</td></tr>
+  <tr><td>Authorization</td><td>What are you allowed to do?</td><td>Checking whether you can open the admin page</td></tr>
+</table>
+<div class="tip"><span class="lbl">Simple explanation</span>Authentication checks your identity. Authorization checks your permissions.</div>
+
+<!-- ============================================================ -->
+<h2 id="sessions"><span class="num">03</span>Sessions and HTTP</h2>
+<section class="point">
+<h3><span class="n">1</span>Why sessions exist</h3>
+<p>HTTP is a <b>stateless protocol</b>: each request is treated independently, so the server does not automatically know that two requests came from the same user. A web application uses <b>session management</b> to recognize a user across multiple requests, for example after login.</p>
+</section>
+
+<section class="point">
+<h3><span class="n">2</span>A simplified login flow</h3>
+<ol>
+  <li>The user enters a username and password.</li>
+  <li>The browser sends the login request to the server.</li>
+  <li>The server checks the credentials.</li>
+  <li>If they are correct, the server creates a session.</li>
+  <li>The server sends a session identifier (or token) back to the browser.</li>
+  <li>The browser sends it with later requests so the server recognizes the logged-in user.</li>
+</ol>
+<p class="muted">Draw it as: Browser → Server → Credential check → Session cookie or token.</p>
+</section>
+
+<section class="point">
+<h3><span class="n">3</span>Key terms</h3>
+<ul>
+  <li><b>Session:</b> information the server uses to keep track of a user's logged-in state.</li>
+  <li><b>Cookie:</b> a small piece of data stored by the browser and sent with matching requests.</li>
+  <li><b>Session ID / session token:</b> a value used to identify a session.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<h2 id="cookies"><span class="num">04</span>Cookie-based sessions</h2>
+<p>This is the traditional way to manage sessions.</p>
+<ol>
+  <li>The user sends login credentials to the server.</li>
+  <li>The server checks the credentials.</li>
+  <li>If login succeeds, the server sends a <code>Set-Cookie</code> header in its response.</li>
+  <li>The browser stores the cookie.</li>
+  <li>On later matching requests, the browser automatically sends the cookie.</li>
+  <li>The server uses the cookie value to identify the session.</li>
+</ol>
+
+<div class="two">
+<div>
+<p><b>Server response</b></p>
+<pre><code><span class="h">HTTP/1.1 200 OK</span>
+<span class="p">Set-Cookie:</span> session=12345</code></pre>
+</div>
+<div>
+<p><b>A later browser request</b></p>
+<pre><code><span class="h">GET /dashboard HTTP/1.1</span>
+Host: example.com
+<span class="p">Cookie:</span> session=12345</code></pre>
+</div>
+</div>
+<p>Here <code>session</code> is the cookie name and <code>12345</code> is its value.</p>
+
+<h3>Important cookie attributes</h3>
+<table>
+  <tr><th>Attribute</th><th>Simple explanation</th></tr>
+  <tr><td><code>Secure</code></td><td>The browser sends the cookie only over HTTPS.</td></tr>
+  <tr><td><code>HttpOnly</code></td><td>Client-side JavaScript cannot read the cookie.</td></tr>
+  <tr><td><code>Expires</code></td><td>Sets a date and time after which the cookie expires.</td></tr>
+  <tr><td><code>SameSite</code></td><td>Controls whether the cookie is sent with certain cross-site requests; it can help reduce CSRF risk.</td></tr>
+</table>
+<pre><code><span class="p">Set-Cookie:</span> session=12345; Secure; HttpOnly; SameSite=Lax</code></pre>
+<div class="note"><span class="lbl">Remember</span>The browser decides when to attach a cookie, based on its domain and attributes. JavaScript does not need to manually add an ordinary cookie to every request.</div>
+
+<!-- ============================================================ -->
+<h2 id="tokens"><span class="num">05</span>Token-based sessions</h2>
+<p>With token-based management the application uses a token to identify or authenticate the user. A common example is a <b>JSON Web Token (JWT)</b>.</p>
+<ol>
+  <li>The user logs in.</li>
+  <li>The server verifies the credentials.</li>
+  <li>The server returns a token in the response body.</li>
+  <li>Client-side JavaScript stores the token, for example in the browser's <code>LocalStorage</code>.</li>
+  <li>For each later request, JavaScript reads the token and adds it to the request header.</li>
+  <li>The server validates the token.</li>
+</ol>
+
+<p><b>Token in the response body</b></p>
+<pre><code><span class="h">HTTP/1.1 200 OK</span>
+Content-Type: application/json
+
+{
+  "token": "example-token-value"
+}</code></pre>
+
+<p><b>Storing the token</b></p>
+<pre><code>localStorage.setItem("token", "example-token-value");</code></pre>
+
+<p><b>Sending the token</b></p>
+<pre><code><span class="h">GET /dashboard HTTP/1.1</span>
+Host: example.com
+<span class="p">Authorization:</span> Bearer example-token-value</code></pre>
+<p>The <code>Authorization: Bearer</code> header is a common way to send a token.</p>
+<div class="note"><span class="lbl">Important</span><code>LocalStorage</code> is one possible place to store a token, not a requirement. Token-based applications can use other storage methods too.</div>
+
+<!-- ============================================================ -->
+<h2 id="compare"><span class="num">06</span>Cookie-based vs. token-based</h2>
+<table>
+  <tr><th>Point</th><th>Cookie-based</th><th>Token-based</th></tr>
+  <tr><td>Common example</td><td>Session ID</td><td>JWT</td></tr>
+  <tr><td>How it is sent</td><td>Browser usually attaches it automatically</td><td>Application code commonly attaches it</td></tr>
+  <tr><td>Common request header</td><td><code>Cookie</code></td><td><code>Authorization: Bearer</code></td></tr>
+  <tr><td>Possible storage</td><td>Browser cookies</td><td>LocalStorage or other storage</td></tr>
+</table>
+<p>The key difference is <b>how session information is stored and sent with requests</b>.</p>
+<div class="tip"><span class="lbl">Not automatically safer</span>A token is not automatically safer than a cookie. Security depends on how the application stores, sends, and validates it.</div>
+
+<!-- ============================================================ -->
+<h2 id="broken"><span class="num">07</span>What is Broken Authentication?</h2>
+<p><b>Broken Authentication</b> happens when an application has weaknesses in the way it verifies users or manages their login sessions. These weaknesses may allow someone to access an account or functionality they are not authorized to use.</p>
+<p>Imagine a website that:</p>
+<ul>
+  <li>accepts very weak passwords,</li>
+  <li>reveals whether a username exists,</li>
+  <li>does not properly protect password recovery, or</li>
+  <li>trusts cookie values that users can change.</li>
+</ul>
+<p>Each of these is an authentication-related security problem.</p>
+
+<!-- ============================================================ -->
+<h2 id="types"><span class="num">08</span>Common types of Broken Authentication</h2>
+<p>The TryHackMe room introduces four important categories.</p>
+
+<section class="point attack">
+<h3><span class="n">A</span>Username Enumeration</h3>
+<p><b>Definition:</b> the application reveals whether a username or email address exists.</p>
+<table>
+  <tr><th>Submitted email</th><th>Website response</th></tr>
+  <tr><td><code>student@example.com</code></td><td>Account found</td></tr>
+  <tr><td><code>unknown@example.com</code></td><td>Account does not exist</td></tr>
+</table>
+<p>The different messages reveal information about registered users.</p>
+<p><b>Why it is a problem:</b> an attacker may use this to identify valid accounts before attempting other attacks.</p>
+<p><b>How to prevent it:</b></p>
+<ul>
+  <li>Use a generic response, such as <code>Invalid username or password</code>.</li>
+  <li>Avoid revealing account existence in registration and recovery pages.</li>
+  <li>Apply rate limiting to sensitive endpoints.</li>
+</ul>
+</section>
+
+<section class="point attack">
+<h3><span class="n">B</span>Brute Force</h3>
+<p><b>Definition:</b> an attack that tries many possible passwords until a valid one is found. A weak password built on a common word or predictable pattern is easy to guess.</p>
+<p><b>Why it is a problem:</b> weak passwords and unlimited login attempts make accounts easier to compromise.</p>
+<p><b>How to prevent it:</b></p>
+<ul>
+  <li>Use strong, unique passwords.</li>
+  <li>Apply rate limiting.</li>
+  <li>Use multi-factor authentication (MFA).</li>
+  <li>Monitor unusual login activity.</li>
+  <li>Add appropriate temporary protections after repeated failed attempts.</li>
+</ul>
+<div class="note"><span class="lbl">Remember</span><b>Credential stuffing</b> is different from traditional brute force. It uses username/password pairs leaked from another service, hoping users reused the same password.</div>
+</section>
+
+<section class="point attack">
+<h3><span class="n">C</span>Logic Flaws</h3>
+<p><b>Definition:</b> the application's workflow does not behave as the developer intended.</p>
+<p>Example: a password recovery process should verify the account owner before allowing a password change. If the application mishandles the submitted information, someone may be able to affect the recovery process without proper verification.</p>
+<p><b>Why it is a problem:</b> the application may trust information or workflow steps that the server should have checked.</p>
+<p><b>How to prevent it:</b></p>
+<ul>
+  <li>Verify the user's identity during recovery.</li>
+  <li>Use secure, single-use, time-limited reset tokens.</li>
+  <li>Validate all important conditions on the server.</li>
+  <li>Test the complete recovery workflow, not just individual pages.</li>
+</ul>
+</section>
+
+<section class="point attack">
+<h3><span class="n">D</span>Cookie Manipulation</h3>
+<p><b>Definition:</b> changing cookie data to see whether the application trusts it incorrectly. A simplified cookie:</p>
+<pre><code>role=user</code></pre>
+<p>A secure application should not trust a role value just because it appears in a browser cookie.</p>
+<p><b>Why it is a problem:</b> if the server trusts client-controlled cookie data without protection and validation, a user may receive permissions they should not have.</p>
+<p><b>How to prevent it:</b></p>
+<ul>
+  <li>Keep authorization decisions on the server.</li>
+  <li>Protect session identifiers.</li>
+  <li>Use secure session management.</li>
+  <li>Set cookies with appropriate <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite</code> attributes.</li>
+  <li>Regenerate session identifiers after login or privilege changes.</li>
+</ul>
+</section>
+
+<!-- ============================================================ -->
+<h2 id="values"><span class="num">09</span>Cookie value types</h2>
+<p>Cookies may contain different kinds of values:</p>
+<table>
+  <tr><th>Type</th><th>Explanation</th></tr>
+  <tr><td>Plain text</td><td>Human-readable text, such as <code>theme=dark</code></td></tr>
+  <tr><td>Base64</td><td>An encoding format, not encryption</td></tr>
+  <tr><td>Hash</td><td>A one-way digest commonly used to verify data</td></tr>
+</table>
+<div class="warn"><span class="lbl">Base64 is not encryption</span>It changes how data is represented. It does not make the data secret.</div>
+<div class="warn"><span class="lbl">Hashing is not encryption either</span>A hash is designed to be one-way. Passwords should be stored with a dedicated password-hashing algorithm and a unique salt, such as Argon2id or bcrypt.</div>
+
+<!-- ============================================================ -->
+<h2 id="summary"><span class="num">10</span>Quick comparison</h2>
+<table>
+  <tr><th>Vulnerability</th><th>Main weakness</th><th>Basic protection</th></tr>
+  <tr><td>Username Enumeration</td><td>Revealing valid usernames</td><td>Generic responses</td></tr>
+  <tr><td>Brute Force</td><td>Weak passwords or unlimited attempts</td><td>Rate limiting and MFA</td></tr>
+  <tr><td>Logic Flaws</td><td>Incorrect application workflow</td><td>Server-side validation</td></tr>
+  <tr><td>Cookie Manipulation</td><td>Trusting client-controlled data</td><td>Secure server-side sessions</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="burp"><span class="num">11</span>What should a beginner pentester look for?</h2>
+<p>When examining an application's authentication traffic in Burp Suite:</p>
+<ul>
+  <li>Look at the response after login. Is there a <code>Set-Cookie</code> header, or a token in the response body?</li>
+  <li>Look at the next request. Is the session identifier sent in a <code>Cookie</code> header, or a token in an <code>Authorization</code> header?</li>
+  <li>For cookies, inspect <code>Secure</code>, <code>HttpOnly</code>, <code>Expires</code>, and <code>SameSite</code>.</li>
+  <li>Observe what happens when the user logs out or the session expires.</li>
+</ul>
+<div class="tip"><span class="lbl">Test, don't assume</span>Do not assume a cookie or token is vulnerable just because the application uses it. Test how the application handles it.</div>
+
+<!-- ============================================================ -->
+<h2 id="scenario"><span class="num">12</span>Mini scenario</h2>
+<p>Imagine a student portal with these problems:</p>
+<ol>
+  <li>The login page says whether an email address is registered.</li>
+  <li>The portal allows repeated login attempts without reasonable limits.</li>
+  <li>The password reset process does not properly verify the account owner.</li>
+  <li>The server trusts a permission value sent in a browser cookie.</li>
+</ol>
+<p><b>Which problem is Username Enumeration? Brute Force? A Logic Flaw? Cookie Manipulation?</b></p>
+<details>
+<summary><b>Show answers</b></summary>
+<ol>
+  <li>Username Enumeration</li>
+  <li>Brute Force</li>
+  <li>Logic Flaw</li>
+  <li>Cookie Manipulation</li>
+</ol>
+</details>
+
+<!-- ============================================================ -->
+<h2 id="quiz"><span class="num">13</span>Quick quiz</h2>
+
+<p><b>Q1. What is authentication?</b><br>A. Checking a user's identity · B. Designing a website · C. Storing images · D. Managing CSS</p>
+<p><b>Q2. What does it mean that HTTP is stateless?</b><br>A. The server automatically remembers every user · B. Each request is treated independently · C. HTTP only works with cookies</p>
+<p><b>Q3. Which header tells the browser to store a cookie?</b><br>A. <code>Set-Cookie</code> · B. <code>Authorization</code> · C. <code>Content-Type</code></p>
+<p><b>Q4. What does <code>HttpOnly</code> do?</b><br>A. Forces the cookie to use HTTPS · B. Sets the cookie's expiry date · C. Prevents client-side JavaScript from reading the cookie</p>
+<p><b>Q5. Which header commonly carries a bearer token?</b><br>A. <code>Cookie</code> · B. <code>Authorization</code> · C. <code>Set-Cookie</code></p>
+<p><b>Q6. What is Username Enumeration?</b><br>A. Encrypting passwords · B. Discovering whether a username exists · C. Creating a new session · D. Blocking cookies</p>
+<p><b>Q7. What is the main idea of a Brute Force attack?</b><br>A. Guessing many possible passwords · B. Changing a website's design · C. Deleting browser cookies · D. Scanning image files</p>
+<p><b>Q8. Is Base64 encryption?</b><br>A. Yes · B. No</p>
+<p><b>Q9. Where should important authorization decisions be made?</b><br>A. Only in browser JavaScript · B. On the server · C. In the page title · D. In a public cookie value</p>
+
+<details>
+<summary><b>Show answer key</b></summary>
+<p>1&nbsp;A · 2&nbsp;B · 3&nbsp;A · 4&nbsp;C · 5&nbsp;B · 6&nbsp;B · 7&nbsp;A · 8&nbsp;B · 9&nbsp;B</p>
+</details>
+
+<!-- ============================================================ -->
+<h2 id="takeaways"><span class="num">14</span>Final takeaways</h2>
+<ul>
+  <li>HTTP is stateless, so applications need a way to recognize users across requests.</li>
+  <li>Cookie-based sessions use <code>Set-Cookie</code> and the browser usually sends the cookie automatically; token-based sessions commonly use <code>Authorization: Bearer</code>, added by application code.</li>
+  <li>Authentication verifies identity. Authorization determines what the user can access.</li>
+  <li>Broken Authentication covers weaknesses in login and session management.</li>
+  <li>Username Enumeration reveals valid accounts; Brute Force targets weak or poorly protected logins.</li>
+  <li>Logic Flaws can break account recovery; Cookie Manipulation is dangerous when the server trusts client-side data.</li>
+  <li>Strong passwords, MFA, rate limiting, secure cookies, and server-side validation help protect applications.</li>
+  <li>In a pentest, inspect how the application creates, stores, sends, and validates session information.</li>
+</ul>
+
+<h3>Further practice</h3>
+<ul>
+  <li>TryHackMe room: <a href="https://tryhackme.com/room/brokenauthentication">Broken Authentication</a>, in the provided lab environment.</li>
+  <li>Set up Burp Suite against a lab target and trace login → session cookie or token → next request.</li>
+</ul>
+
+<footer>Broken Authentication &amp; Session Management · Lab material. Only test systems you own or are explicitly authorized to test.</footer>
+</main>
+</body>
+</html>
